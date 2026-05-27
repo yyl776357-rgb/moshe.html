@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Basketball Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: Arial;
+      color: white;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      border: 2px solid white;
+      margin-top: 10px;
+      background: #222;
+    }
+
+    #meter {
+      width: 200px;
+      height: 20px;
+      border: 2px solid white;
+      margin-top: 5px;
+    }
+
+    #fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(to right, red, yellow, lime);
+    }
+
+    #score {
+      margin-top: 5px;
+      font-size: 20px;
+    }
+
+    /* START SCREEN */
+    #startScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.95);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+    }
+
+    #startScreen button {
+      padding: 12px 25px;
+      font-size: 20px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>🏀 Basketball Game</h1>
+  <button onclick="startGame()">START</button>
+</div>
+
+<h2>🏀 Basketball Game</h2>
+
+<div id="score">Score: 0</div>
+
+<div id="meter">
+  <div id="fill"></div>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const fill = document.getElementById("fill");
+const scoreText = document.getElementById("score");
+const startScreen = document.getElementById("startScreen");
+
+let gameStarted = false;
+let score = 0;
+
+/* START GAME */
+function startGame() {
+  startScreen.style.display = "none";
+  gameStarted = true;
+
+  startEnemyJump(); // 👈 חשוב
+}
+
+/* CANVAS */
+function resizeCanvas() {
+  const availableHeight = window.innerHeight - 160; 
+  const availableWidth = window.innerWidth - 40;
+
+  let width = availableWidth;
+  let height = width * (450 / 800);
+
+  if (height > availableHeight) {
+    height = availableHeight;
+    width = height * (800 / 450);
+  }
+
+  canvas.width = width;
+  canvas.height = height;
+}
+resizeCanvas();
+
+/* IMAGES */
+let bg = new Image();
+bg.src = "stadum.jpeg";
+
+let gordon = new Image();
+gordon.src = "gordon.png";
+
+let enemyImg = new Image();
+enemyImg.src = "enemy.png";
+
+let ballImg = new Image();
+ballImg.src = "ball.png";
+
+/* COURT */
+let court = { 
+  get x() { return canvas.width * 0.125; }, 
+  get y() { return canvas.height * 0.11; }, 
+  get w() { return canvas.width * 0.75; }, 
+  get h() { return canvas.height * 0.77; } 
+};
+
+/* PLAYER */
+let player = { 
+  get w() { return canvas.width * 0.075; },
+  get h() { return canvas.width * 0.075; },
+  get x() { return court.x + (canvas.width * 0.075); }, 
+  get y() { return court.y + (canvas.height * 0.57) - (this.h * 0.3); }
+};
+
+/* HOOP */
+let hoop = {
+  get x() { return court.x + (canvas.width * 0.625); },
+  get y() { return court.y + (canvas.height * 0.266); },
+  get w() { return canvas.width * 0.075; },
+  get h() { return canvas.height * 0.022; }
+};
+
+/* 🛑 ENEMY FIX */
+let enemyOffsetJump = 0;
+let enemyJumpInterval = null;
+
+function startEnemyJump() {
+  if (enemyJumpInterval) return;
+
+  enemyJumpInterval = setInterval(() => {
+    if (!gameStarted) return;
+
+    enemyOffsetJump = canvas.height * 0.31;
+
+    setTimeout(() => {
+      enemyOffsetJump = 0;
+    }, 500);
+  }, 2000);
+}
+
+let enemy = {
+  get w() { return canvas.width * 0.075; },
+  get h() { return canvas.height * 0.132; },
+  get x() { return hoop.x - (this.w * 0.6); },
+  get y() { return hoop.y + (canvas.height * 0.266) - enemyOffsetJump - (this.h * 0.3); }
+};
+
+/* BALL */
+let ball = {
+  x: player.x,
+  y: player.y,
+  get r() { return canvas.width * 0.012; },
+  vx: 0,
+  vy: 0,
+  flying: false
+};
+
+let power = 0;
+let direction = 1;
+
+/* SHOOT */
+function shoot() {
+  if (!gameStarted || ball.flying) return;
+
+  ball.x = player.x + (player.w / 2);
+  ball.y = player.y + (player.h / 5);
+
+  let strength = power / 100;
+
+  ball.vx = (canvas.width * 0.0075) + strength * (canvas.width * 0.0075);
+  ball.vy = -(canvas.height * 0.022) - strength * (canvas.height * 0.017);
+
+  ball.flying = true;
+}
+
+canvas.addEventListener("click", shoot);
+
+function resetBall() {
+  ball.flying = false;
+}
+
+/* METER */
+function updateMeter() {
+  if (!gameStarted) return;
+
+  power += direction * 2;
+  if (power >= 100) direction = -1;
+  if (power <= 0) direction = 1;
+  fill.style.width = power + "%";
+}
+
+/* UPDATE */
+function update() {
+  if (!gameStarted) return;
+
+  updateMeter();
+
+  if (ball.flying) {
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+    ball.vy += canvas.height * 0.0011;
+
+    if (
+      ball.x > hoop.x &&
+      ball.x < hoop.x + hoop.w &&
+      ball.y > hoop.y &&
+      ball.y < hoop.y + hoop.h
+    ) {
+      score++;
+      scoreText.innerText = "Score: " + score;
+      resetBall();
+    }
+
+    if (ball.y > canvas.height) resetBall();
+  }
+}
+
+/* DRAW */
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!gameStarted) return;
+
+  ctx.drawImage(bg, court.x, court.y, court.w, court.h);
+
+  ctx.drawImage(gordon, player.x, player.y, player.w, player.h);
+
+  ctx.drawImage(enemyImg, enemy.x, enemy.y, enemy.w, enemy.h);
+
+  ctx.fillStyle = "red";
+  ctx.fillRect(hoop.x, hoop.y, hoop.w, hoop.h);
+
+  ctx.drawImage(ballImg, ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
+}
+
+/* LOOP */
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
